@@ -78,9 +78,18 @@ public class TaskGenerate extends AbstractTaskCommand {
     @Option(names = { "-d", "--description" }, description = "Description of the task.")
     Optional<String> description = Optional.empty();
 
-    @Option(names = {
-            "--dry-run" }, description = "Print the properties and the task without writing the application.properties.")
-    boolean dryRun = false;
+    @ArgGroup(exclusive = true)
+    Mode mode;
+
+    static class Mode {
+        @Option(names = {
+                "--dry-run" }, required = true, description = "Print the task YAML, preceded by its properties as comments, without writing anything.")
+        boolean dryRun;
+
+        @Option(names = { "-o",
+                "--output" }, required = true, paramLabel = "FILE", description = "Write only the task YAML to the given file, without declaring the task in the application.properties.")
+        Path file;
+    }
 
     @Override
     public Integer call() {
@@ -89,13 +98,23 @@ public class TaskGenerate extends AbstractTaskCommand {
         Task task = CustomTask.create(definition);
         List<String> lines = ApplicationProperties.taskLines(definition);
 
-        if (dryRun) {
+        if (mode != null && mode.dryRun) {
             if (PROVIDED_TASKS.contains(taskName)) {
-                output.warn("The custom task " + taskName + " replaces the provided task " + taskName + ".");
+                // printed on stderr to keep stdout a valid YAML
+                output.err().println("The custom task " + taskName + " replaces the provided task " + taskName + ".");
             }
-            output.out().println(String.join(System.lineSeparator(), lines));
-            output.out().println();
-            output.out().println(Serialization.asYaml(List.of(task)));
+            // the properties are YAML comments of the task document, so the output can be redirected to a file and
+            // applied as is (a document only made of comments is rejected by some parsers)
+            output.out().println("---");
+            lines.forEach(line -> output.out().println(line.startsWith("#") ? line : "# " + line));
+            output.out().println(Serialization.asYaml(List.of(task)).replaceFirst("^---\\R", ""));
+            return ExitCode.OK;
+        }
+
+        if (mode != null && mode.file != null) {
+            Path file = getWorkingDirectory().resolve(mode.file);
+            writeStringSafe(file, Serialization.asYaml(List.of(task)));
+            output.out().println("Task " + taskName + " written to " + file + ". Deploy it using: kubectl apply -f " + file);
             return ExitCode.OK;
         }
 

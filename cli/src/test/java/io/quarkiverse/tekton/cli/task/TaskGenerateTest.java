@@ -10,12 +10,16 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.fabric8.kubernetes.api.model.HasMetadata;
+import io.fabric8.tekton.v1.Task;
 import io.quarkiverse.tekton.cli.common.ApplicationProperties;
+import io.quarkiverse.tekton.common.utils.Serialization;
 import picocli.CommandLine;
 
 class TaskGenerateTest {
@@ -100,11 +104,49 @@ class TaskGenerateTest {
 
         assertEquals(CommandLine.ExitCode.OK, exitCode, out.toString());
         String output = out.toString();
-        assertTrue(output.contains("quarkus.tekton.task.list-files.command=sh,-c"), output);
-        assertTrue(output.contains("quarkus.tekton.task.list-files.args=ls -la"), output);
-        assertTrue(output.contains("quarkus.tekton.task.list-files.param.dir.default=/tmp"), output);
-        assertTrue(output.contains("quarkus.tekton.task.list-files.workspace.source.optional=true"), output);
-        assertTrue(output.contains("kind: Task"), output);
+        assertTrue(output.contains("# quarkus.tekton.task.list-files.command=sh,-c"), output);
+        assertTrue(output.contains("# quarkus.tekton.task.list-files.args=ls -la"), output);
+        assertTrue(output.contains("# quarkus.tekton.task.list-files.param.dir.default=/tmp"), output);
+        assertTrue(output.contains("# quarkus.tekton.task.list-files.workspace.source.optional=true"), output);
+        // the output is a valid YAML, the properties being comments
+        List<HasMetadata> resources = Serialization.unmarshalAsList(output).getItems();
+        assertEquals(1, resources.size());
+        assertEquals("list-files", resources.get(0).getMetadata().getName());
+        assertTrue(resources.get(0) instanceof Task);
         assertFalse(Files.exists(ApplicationProperties.path(projectRoot)));
+    }
+
+    @Test
+    void writesOnlyTheTaskYamlToTheOutputFile() throws IOException {
+        // no project is needed, as the application.properties is not written and the resources are not regenerated
+        Files.delete(projectRoot.resolve("pom.xml"));
+
+        int exitCode = execute("hello", "--image", "ubi", "--script", "echo hello", "--output", "tasks/hello.yaml");
+
+        assertEquals(CommandLine.ExitCode.OK, exitCode, out.toString());
+        Path file = projectRoot.resolve("tasks/hello.yaml");
+        assertTrue(out.toString().contains("kubectl apply -f " + file), out.toString());
+        List<HasMetadata> resources = Serialization.unmarshalAsList(Files.readString(file)).getItems();
+        assertEquals(1, resources.size());
+        assertEquals("hello", resources.get(0).getMetadata().getName());
+        assertFalse(Files.exists(ApplicationProperties.path(projectRoot)));
+        assertFalse(Files.exists(projectRoot.resolve(".tekton")));
+    }
+
+    @Test
+    void doesNotWriteTheOutputFileOfAnInvalidTask() {
+        int exitCode = execute("Hello", "--image", "ubi", "--script", "echo hello", "-o", "hello.yaml");
+
+        assertNotEquals(CommandLine.ExitCode.OK, exitCode);
+        assertFalse(Files.exists(projectRoot.resolve("hello.yaml")));
+    }
+
+    @Test
+    void rejectsDryRunAndOutput() {
+        int exitCode = execute("hello", "--image", "ubi", "--script", "echo hello", "--dry-run", "-o", "hello.yaml");
+
+        assertEquals(CommandLine.ExitCode.USAGE, exitCode);
+        assertTrue(out.toString().contains("mutually exclusive"), out.toString());
+        assertFalse(Files.exists(projectRoot.resolve("hello.yaml")));
     }
 }
