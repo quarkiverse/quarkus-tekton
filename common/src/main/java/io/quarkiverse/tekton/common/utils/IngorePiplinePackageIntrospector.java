@@ -1,13 +1,14 @@
 package io.quarkiverse.tekton.common.utils;
 
-import com.fasterxml.jackson.databind.introspect.AnnotatedClass;
-import com.fasterxml.jackson.databind.introspect.AnnotatedMember;
-import com.fasterxml.jackson.databind.introspect.JacksonAnnotationIntrospector;
+import tools.jackson.databind.cfg.MapperConfig;
+import tools.jackson.databind.introspect.AnnotatedClass;
+import tools.jackson.databind.introspect.AnnotatedMember;
+import tools.jackson.databind.introspect.JacksonAnnotationIntrospector;
 
 public class IngorePiplinePackageIntrospector extends JacksonAnnotationIntrospector {
 
     @Override
-    public Boolean isIgnorableType(AnnotatedClass ac) {
+    public Boolean isIgnorableType(MapperConfig<?> config, AnnotatedClass ac) {
         Class<?> clazz = ac.getRawType();
         Package classPackage = clazz.getPackage();
 
@@ -18,11 +19,11 @@ public class IngorePiplinePackageIntrospector extends JacksonAnnotationIntrospec
         }
 
         // Fallback to default behavior:
-        return super.isIgnorableType(ac);
+        return super.isIgnorableType(config, ac);
     }
 
     @Override
-    public boolean hasIgnoreMarker(AnnotatedMember m) {
+    public boolean hasIgnoreMarker(MapperConfig<?> config, AnnotatedMember m) {
         Class<?> clazz = m.getRawType();
         Package classPackage = clazz.getPackage();
 
@@ -33,7 +34,7 @@ public class IngorePiplinePackageIntrospector extends JacksonAnnotationIntrospec
         }
 
         // Fallback to default behavior:
-        return super.hasIgnoreMarker(m);
+        return super.hasIgnoreMarker(config, m);
     }
 
 }

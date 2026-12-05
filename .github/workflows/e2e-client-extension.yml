@@ -16,7 +16,7 @@ permissions:
   pull-requests: write
 
 env:
-  QUARKUS_CLI_VERSION: 3.29.4
+  QUARKUS_CLI_VERSION: 4.0.1
 
   IDPBUILDER_VERSION: v0.10.1
   IDPCLUSTER_NAME: idplatform

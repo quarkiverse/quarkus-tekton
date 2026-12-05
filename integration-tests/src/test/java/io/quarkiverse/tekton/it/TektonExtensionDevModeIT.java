@@ -12,9 +12,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import io.fabric8.kubernetes.api.model.ObjectMeta;
 import io.fabric8.kubernetes.client.Config;
 import io.fabric8.kubernetes.client.KubernetesClient;
@@ -22,6 +19,7 @@ import io.fabric8.kubernetes.client.KubernetesClientBuilder;
 import io.fabric8.kubernetes.client.utils.KubernetesSerialization;
 import io.fabric8.tekton.v1.PipelineRun;
 import io.quarkus.test.junit.QuarkusTest;
+import tools.jackson.databind.json.JsonMapper;
 
 @QuarkusTest
 public class TektonExtensionDevModeIT {
@@ -33,8 +31,9 @@ public class TektonExtensionDevModeIT {
 
     @BeforeAll
     public static void setup() {
-        var objectMapper = new ObjectMapper();
-        objectMapper.addMixIn(ObjectMeta.class, ObjectMetaMixin.class);
+        var objectMapper = JsonMapper.builder()
+                .addMixIn(ObjectMeta.class, ObjectMetaMixin.class)
+                .build();
 
         var kubernetesSerialization = new KubernetesSerialization(objectMapper, true);
         client = new KubernetesClientBuilder()
@@ -51,7 +50,7 @@ public class TektonExtensionDevModeIT {
      */
     @Test
     @Order(1)
-    public void testCase() throws NoSuchAlgorithmException, KeyManagementException, JsonProcessingException {
+    public void testCase() throws NoSuchAlgorithmException, KeyManagementException {
         LOG.info(">>> Running the test case");
 
         // Deploy the Tasks: hello, goodbye and Pipeline hello-goodbye

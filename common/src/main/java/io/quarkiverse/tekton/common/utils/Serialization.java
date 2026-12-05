@@ -19,18 +19,18 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
-import com.fasterxml.jackson.core.JsonFactory;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
-import com.fasterxml.jackson.dataformat.yaml.YAMLGenerator;
-import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 
 import io.fabric8.kubernetes.api.model.HasMetadata;
 import io.fabric8.kubernetes.api.model.KubernetesList;
 import io.fabric8.kubernetes.api.model.KubernetesListBuilder;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.dataformat.yaml.YAMLFactory;
+import tools.jackson.dataformat.yaml.YAMLMapper;
+import tools.jackson.dataformat.yaml.YAMLWriteFeature;
 
 public class Serialization {
 
@@ -39,26 +39,28 @@ public class Serialization {
     private static final String TAG_PATTERN = "!<.*>";
     private static final String BLANK = "";
 
-    private static JsonFactory JSON_FACTORY = new JsonFactory();
-
     private static final ObjectMapper JSON_MAPPER;
 
-    private static YAMLFactory YAML_FACTORY = new YAMLFactory()
-            .enable(YAMLGenerator.Feature.WRITE_DOC_START_MARKER)
-            .disable(YAMLGenerator.Feature.SPLIT_LINES)
-            .enable(YAMLGenerator.Feature.MINIMIZE_QUOTES)
-            .enable(YAMLGenerator.Feature.ALWAYS_QUOTE_NUMBERS_AS_STRINGS);
+    private static final YAMLFactory YAML_FACTORY = YAMLFactory.builder()
+            .enable(YAMLWriteFeature.WRITE_DOC_START_MARKER)
+            .disable(YAMLWriteFeature.SPLIT_LINES)
+            .enable(YAMLWriteFeature.MINIMIZE_QUOTES)
+            .enable(YAMLWriteFeature.ALWAYS_QUOTE_NUMBERS_AS_STRINGS)
+            .build();
 
     private static final ObjectMapper YAML_MAPPER;
 
     static {
-        YAML_MAPPER = new YAMLMapper(YAML_FACTORY)
-                .setSerializationInclusion(Include.NON_EMPTY);
+        YAML_MAPPER = YAMLMapper.builder(YAML_FACTORY)
+                .changeDefaultPropertyInclusion(
+                        incl -> incl.withValueInclusion(Include.NON_EMPTY).withContentInclusion(Include.NON_EMPTY))
+                .build();
 
-        JSON_MAPPER = new ObjectMapper(JSON_FACTORY)
-                .setSerializationInclusion(Include.NON_EMPTY);
-
-        JSON_MAPPER.enable(SerializationFeature.INDENT_OUTPUT);
+        JSON_MAPPER = JsonMapper.builder()
+                .changeDefaultPropertyInclusion(
+                        incl -> incl.withValueInclusion(Include.NON_EMPTY).withContentInclusion(Include.NON_EMPTY))
+                .enable(SerializationFeature.INDENT_OUTPUT)
+                .build();
     }
 
     public static ObjectMapper jsonMapper() {
@@ -78,7 +80,7 @@ public class Serialization {
                         .collect(Collectors.joining(",", "[", "]"));
             }
             return JSON_MAPPER.writeValueAsString(object);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException(e);
         }
     }
@@ -119,7 +121,7 @@ public class Serialization {
                     .map(Serialization::writeValueAsYamlSafe)
                     .map(s -> s.replaceAll(TAG_PATTERN, BLANK))
                     .collect(Collectors.joining());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException(e);
         }
     }
@@ -449,7 +451,7 @@ public class Serialization {
     private static <T> String writeValueAsYamlSafe(T object) {
         try {
             return YAML_MAPPER.writeValueAsString(object);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException(e);
         }
     }
@@ -457,7 +459,7 @@ public class Serialization {
     private static <T> String writeValueAsJsonSafe(T object) {
         try {
             return JSON_MAPPER.writeValueAsString(object);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException(e);
         }
     }
